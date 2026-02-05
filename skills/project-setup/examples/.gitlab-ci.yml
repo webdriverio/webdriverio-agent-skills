@@ -1,0 +1,189 @@
+# GitLab CI WebdriverIO Configuration
+#
+# This pipeline runs WebdriverIO tests in GitLab CI/CD.
+# Save this as .gitlab-ci.yml in your repository root.
+#
+# Features:
+# - Parallel browser testing
+# - Test artifacts and reports
+# - Allure report generation
+# - Docker-based execution
+
+# Base image with Node.js and browsers
+image: node:20-bullseye
+
+# Global variables
+variables:
+  BASE_URL: ${BASE_URL}
+  TEST_USERNAME: ${TEST_USERNAME}
+  TEST_PASSWORD: ${TEST_PASSWORD}
+  HEADLESS: "true"
+  CI: "true"
+
+# Cache node_modules between jobs
+cache:
+  key: ${CI_COMMIT_REF_SLUG}
+  paths:
+    - node_modules/
+
+# Pipeline stages
+stages:
+  - install
+  - test
+  - report
+
+# Install dependencies
+install:
+  stage: install
+  script:
+    - npm ci
+  artifacts:
+    paths:
+      - node_modules/
+    expire_in: 1 hour
+
+# Chrome tests
+test:chrome:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.40.0-focal
+  services:
+    - name: selenium/standalone-chrome:latest
+      alias: chrome
+  variables:
+    BROWSER: chrome
+  before_script:
+    - apt-get update && apt-get install -y chromium
+  script:
+    - npm run test:ci
+  artifacts:
+    when: always
+    paths:
+      - allure-results/
+      - test-results/
+      - error-screenshots/
+    reports:
+      junit: test-results/junit/*.xml
+    expire_in: 7 days
+  allow_failure: false
+
+# Firefox tests (parallel)
+test:firefox:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.40.0-focal
+  services:
+    - name: selenium/standalone-firefox:latest
+      alias: firefox
+  variables:
+    BROWSER: firefox
+  before_script:
+    - apt-get update && apt-get install -y firefox-esr
+  script:
+    - npm run test:ci
+  artifacts:
+    when: always
+    paths:
+      - allure-results/
+      - test-results/
+      - error-screenshots/
+    reports:
+      junit: test-results/junit/*.xml
+    expire_in: 7 days
+  allow_failure: true  # Firefox failures don't block pipeline
+
+# Generate Allure report
+report:allure:
+  stage: report
+  when: always
+  dependencies:
+    - test:chrome
+    - test:firefox
+  image: frankescobar/allure-docker-service:latest
+  script:
+    - allure generate allure-results --clean -o allure-report
+  artifacts:
+    paths:
+      - allure-report/
+    expire_in: 30 days
+
+# Publish report to GitLab Pages
+pages:
+  stage: report
+  when: always
+  needs:
+    - job: report:allure
+      artifacts: true
+  script:
+    - mkdir -p public
+    - cp -r allure-report/* public/
+  artifacts:
+    paths:
+      - public
+  only:
+    - main
+    - master
+
+# -------------------------------------------
+# Alternative: Using Docker Selenium Grid
+# -------------------------------------------
+
+.selenium-grid:
+  stage: test
+  services:
+    - name: selenium/hub:4.15
+      alias: selenium-hub
+    - name: selenium/node-chrome:4.15
+      alias: chrome
+    - name: selenium/node-firefox:4.15
+      alias: firefox
+  variables:
+    SE_EVENT_BUS_HOST: selenium-hub
+    SE_EVENT_BUS_PUBLISH_PORT: 4442
+    SE_EVENT_BUS_SUBSCRIBE_PORT: 4443
+    SELENIUM_REMOTE_URL: http://selenium-hub:4444/wd/hub
+
+# -------------------------------------------
+# Environment-specific jobs
+# -------------------------------------------
+
+# Staging tests (manual trigger)
+test:staging:
+  extends: test:chrome
+  stage: test
+  variables:
+    BASE_URL: https://staging.example.com
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: manual
+    - when: never
+
+# Production smoke tests
+test:production:
+  extends: test:chrome
+  stage: test
+  variables:
+    BASE_URL: https://www.example.com
+  script:
+    - npm run test:smoke
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
+      when: on_success
+    - when: never
+
+# -------------------------------------------
+# Scheduled nightly regression
+# -------------------------------------------
+
+test:nightly:
+  extends: test:chrome
+  stage: test
+  script:
+    - npm run test:regression
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  artifacts:
+    when: always
+    paths:
+      - allure-results/
+      - test-results/
+      - error-screenshots/
+    expire_in: 30 days

@@ -1,0 +1,17 @@
+{
+  "name": "assertions",
+  "version": "1.0.0",
+  "displayName": "Assertion Best Practices",
+  "description": "Effective assertion patterns, custom matchers, and validation strategies for WebdriverIO",
+  "category": "best-practices",
+  "tags": ["assertions", "expect", "matchers", "validation", "testing"],
+  "author": "WebdriverIO Team",
+  "wdioVersion": ">=8.0.0",
+  "files": [
+    "examples/**/*"
+  ],
+  "installation": {
+    "command": "npx skills add webdriverio/skills/assertions",
+    "targetDir": "test/skills/assertions"
+  }
+}
