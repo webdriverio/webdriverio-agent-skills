@@ -1,0 +1,62 @@
+{
+  "compilerOptions": {
+    // Module configuration
+    "moduleResolution": "node",
+    "module": "ESNext",
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    
+    // WebdriverIO type definitions
+    "types": [
+      "node",
+      "@wdio/globals/types",
+      "expect-webdriverio",
+      "@wdio/mocha-framework"
+    ],
+    
+    // Compilation settings
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    
+    // Strict type checking
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    
+    // Module resolution
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    
+    // Path aliases for cleaner imports
+    "baseUrl": ".",
+    "paths": {
+      "@pages/*": ["test/pageobjects/*"],
+      "@helpers/*": ["test/helpers/*"],
+      "@fixtures/*": ["test/fixtures/*"],
+      "@components/*": ["test/pageobjects/components/*"]
+    },
+    
+    // Output configuration (if emitting)
+    "outDir": "./dist",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  },
+  
+  // Files to include
+  "include": [
+    "test/**/*.ts",
+    "wdio.conf.ts"
+  ],
+  
+  // Files to exclude
+  "exclude": [
+    "node_modules",
+    "dist",
+    "test-results"
+  ]
+}

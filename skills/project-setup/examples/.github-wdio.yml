@@ -1,0 +1,150 @@
+# GitHub Actions WebdriverIO Workflow
+#
+# This workflow runs WebdriverIO tests on push and pull requests.
+# Save this as .github/workflows/wdio.yml in your repository.
+#
+# Features:
+# - Parallel browser testing (Chrome, Firefox)
+# - Test result artifacts
+# - Allure report generation
+# - Failure screenshots
+
+name: WebdriverIO Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  # Allow manual trigger
+  workflow_dispatch:
+
+# Environment variables available to all jobs
+env:
+  BASE_URL: ${{ secrets.BASE_URL || 'http://localhost:3000' }}
+  TEST_USERNAME: ${{ secrets.TEST_USERNAME }}
+  TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Start application (if needed)
+        run: |
+          npm run start &
+          npx wait-on http://localhost:3000 --timeout 60000
+        # Skip if testing against deployed environment
+        if: ${{ !env.BASE_URL }}
+      
+      - name: Run WebdriverIO tests
+        run: npm run test:ci
+        env:
+          BROWSER: ${{ matrix.browser }}
+          CI: true
+          HEADLESS: true
+      
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.browser }}
+          path: |
+            test-results/
+            allure-results/
+            error-screenshots/
+          retention-days: 7
+      
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-screenshots-${{ matrix.browser }}
+          path: error-screenshots/
+          retention-days: 14
+
+  # Generate Allure report from all test results
+  report:
+    needs: test
+    runs-on: ubuntu-latest
+    if: always()
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Download Chrome results
+        uses: actions/download-artifact@v4
+        with:
+          name: test-results-chrome
+          path: allure-results/chrome
+      
+      - name: Download Firefox results
+        uses: actions/download-artifact@v4
+        with:
+          name: test-results-firefox
+          path: allure-results/firefox
+        continue-on-error: true
+      
+      - name: Setup Allure
+        run: |
+          curl -o allure.tgz -L https://github.com/allure-framework/allure2/releases/download/2.24.1/allure-2.24.1.tgz
+          tar -xzf allure.tgz
+          sudo mv allure-2.24.1 /opt/allure
+          sudo ln -s /opt/allure/bin/allure /usr/local/bin/allure
+      
+      - name: Generate Allure report
+        run: |
+          allure generate allure-results --clean -o allure-report
+      
+      - name: Upload Allure report
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 30
+      
+      # Optional: Deploy to GitHub Pages
+      - name: Deploy to GitHub Pages
+        if: github.ref == 'refs/heads/main'
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./allure-report
+          destination_dir: test-reports
+
+  # Slack notification (optional)
+  notify:
+    needs: [test, report]
+    runs-on: ubuntu-latest
+    if: always() && github.ref == 'refs/heads/main'
+    
+    steps:
+      - name: Notify Slack
+        uses: 8398a7/action-slack@v3
+        if: ${{ env.SLACK_WEBHOOK_URL }}
+        with:
+          status: ${{ job.status }}
+          text: |
+            WebdriverIO Tests: ${{ needs.test.result }}
+            Report: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/test-reports/
+          webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

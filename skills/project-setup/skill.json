@@ -1,0 +1,18 @@
+{
+  "name": "project-setup",
+  "version": "1.0.0",
+  "displayName": "Project Setup Best Practices",
+  "description": "Configuration patterns, TypeScript setup, and CI/CD integration for WebdriverIO projects",
+  "category": "configuration",
+  "tags": ["configuration", "setup", "typescript", "ci-cd", "wdio-conf"],
+  "author": "WebdriverIO Team",
+  "wdioVersion": ">=8.0.0",
+  "files": [
+    "examples/**/*",
+    "examples/.*"
+  ],
+  "installation": {
+    "command": "npx skills add webdriverio/skills/project-setup",
+    "targetDir": "test/skills/project-setup"
+  }
+}

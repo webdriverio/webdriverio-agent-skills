@@ -1,0 +1,17 @@
+{
+  "name": "selectors",
+  "version": "1.0.0",
+  "displayName": "Selector Best Practices",
+  "description": "Best practices for writing robust and maintainable element selectors in WebdriverIO",
+  "category": "best-practices",
+  "tags": ["selectors", "css", "xpath", "locators", "data-testid", "shadow-dom"],
+  "author": "WebdriverIO Team",
+  "wdioVersion": ">=8.0.0",
+  "files": [
+    "examples/**/*"
+  ],
+  "installation": {
+    "command": "npx skills add webdriverio/skills/selectors",
+    "targetDir": "test/skills/selectors"
+  }
+}
